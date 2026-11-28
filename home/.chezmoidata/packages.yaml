@@ -116,5 +116,3 @@ packages:
         - { name: RunCat,          id: 1429033973 }
         - { name: Sequel Ace,      id: 1518036000 }
         - { name: Tailscale,       id: 1475387142 }
-    personal:
-      # 個人Macで使うアプリは将来追記

@@ -28,9 +28,9 @@ chezmoi state delete-bucket --bucket=entryState    # run_onchange の再実行
 
 ---
 
-## 新PCセットアップ
+## 会社用と私用の分け方
 
-手順は [`migration.md`](migration.md) にある。
+新しい PC のセットアップ手順は [`migration.md`](migration.md) にある。
 
 会社用かどうかは `home/.chezmoi.toml.tmpl` がマシン名で判定する（`CMPC0397` と `CMPC0113` が会社用、それ以外は私用）。会社用でだけ入るものは次の場所で分けている。
 
@@ -124,7 +124,7 @@ dotfile だけで完結しない macOS の設定やアプリのデータを同�
 | 秘密鍵 / GPG / AWS / GCP creds | keychain or 1Password（commit しない） | ❌ 別管理 |
 | iCloud 同期物（Cursor account, Obsidian Vault） | 諦める（アプリ任せ） | ❌ |
 
-### 設定が最新の PC での吸い上げ
+### 会社用の Mac での吸い上げ
 
 capture は会社用の Mac だけで実行する。私用の Mac で `capture-claude` や `capture-ghq` を実行すると、私用に入れていない会社用のスキルとリポジトリがソースから消える。このリポジトリは公開なので、commit する前に差分に会社の情報が無いことを確かめる。
 
@@ -138,7 +138,7 @@ make capture
 # 個別なら
 make capture-macos       # macOS defaults
 make capture-cursor      # Cursor settings.json / keybindings.json / snippets/
-make capture-claude      # Claude Code agents/commands/skills/output-styles/settings.json
+make capture-claude      # Claude Code agents/commands/skills/output-styles/hooks/settings.json
 make capture-ssh         # ~/.ssh/config（鍵は除外）
 make capture-dock        # Dock plist
 make capture-login-items # Login Items YAML
@@ -149,7 +149,7 @@ make capture-symbolichotkeys   # システムホットキー全般（Spotlight �
 # 差分確認 → commit & push
 git diff home/
 git add home/ bin/
-git commit -m "chore: refresh captures from CMPC0113"
+git commit -m "chore: refresh captures from $(scutil --get ComputerName)"
 git push
 ```
 
@@ -212,7 +212,7 @@ git commit -m "chore: capture Foo settings"
 
 - **Spotlight `orderedItems`** など array/dict 型の defaults は YAML key/value で表現できない。`defaults export com.apple.Spotlight home/.assets/spotlight.plist` 方式にした方が良い場合がある（必要時に追加）。
 - **Login Items** は **アプリのフルパスがマッチする** 必要あり。新PC で `/Applications/X.app` が無いと skip される。
-- **Karabiner-Elements** 等 sudo インストールが必要な cask は `brew bundle` 内で必ず失敗するが apply 全体は止まらない（`run_onchange_before_install-packages-darwin.sh.tmpl` が失敗を警告にする）。これらは初回 GUI 操作が必須。
+- **Karabiner-Elements** 等 sudo インストールが必要な cask は `brew bundle` 内で必ず失敗するが apply 全体は止まらない（失敗は警告になる）。入れ方は `migration.md` の手順 8、初回の権限の許可は手順 10 にある。
 
 ---
 
@@ -232,7 +232,6 @@ git commit -m "chore: capture Foo settings"
 ## 関連ドキュメント
 
 - 設計: `.steering/20260428-chezmoi-migration/design.md`
-- 新PCの手順: `docs/migration.md`
 - 実装タスク: `.steering/20260428-chezmoi-migration/tasklist.md`
 - 棚卸し: `.steering/20260428-chezmoi-migration/app-inventory.md`
 - chezmoi 公式: https://www.chezmoi.io/

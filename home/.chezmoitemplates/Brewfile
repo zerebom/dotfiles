@@ -1,0 +1,16 @@
+{{- $sets := list .packages.darwin.common }}
+{{- if .isWork }}
+{{-   $sets = append $sets .packages.darwin.work }}
+{{- end }}
+{{- range $set := $sets }}
+{{- range $set.brews }}
+{{/* trusted が無いと Homebrew はサードパーティ tap の formula を読み込まない */ -}}
+brew "{{ . }}"{{ if contains "/" . }}, trusted: true{{ end }}
+{{- end }}
+{{- range $set.casks }}
+cask "{{ . }}"
+{{- end }}
+{{- range $set.mas }}
+mas "{{ .name }}", id: {{ .id }}
+{{- end }}
+{{- end -}}

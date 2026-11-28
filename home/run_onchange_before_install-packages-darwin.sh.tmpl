@@ -4,37 +4,10 @@ set -euo pipefail
 
 # packages hash: {{ .packages.darwin | toYaml | sha256sum }}
 
-# brew + cask
-# 失敗を許容（karabiner-elements / google-drive など sudo を要する cask は非対話環境で必ず失敗するが、
-# brew bundle は他の cask 処理を継続するため最終 exit を握り潰すだけで十分）。
-# 再試行は対話シェルで:
-#   bash <(chezmoi execute-template < "$(chezmoi source-path)/run_onchange_before_install-packages-darwin.sh.tmpl")
-{{- $sets := list .packages.darwin.common }}
-{{- if .isWork }}
-{{-   $sets = append $sets .packages.darwin.work }}
-{{- end }}
-cat <<'EOF' | brew bundle --file=/dev/stdin || echo "warning: brew bundle に失敗あり。sudo を要する cask（karabiner-elements 等）は対話シェルで 'brew install --cask <name>' を実行してください"
-{{- range $set := $sets }}
-{{- range $set.brews }}
-brew "{{ . }}"{{ if contains "/" . }}, trusted: true{{ end }}
-{{- end }}
-{{- end }}
-{{- range $set := $sets }}
-{{- range $set.casks }}
-cask "{{ . }}"
-{{- end }}
-{{- end }}
+# brew + cask + mas
+# 失敗を許容する。sudo を要する cask（karabiner-elements など）と App Store のアプリは非対話環境で失敗するが、
+# brew bundle は他の処理を継続するため最終 exit を握り潰すだけで十分。
+cat <<'EOF' | brew bundle --file=/dev/stdin || echo "warning: brew bundle に失敗あり。管理者パスワードや App Store サインインが要るものは docs/migration.md の手順 8 を実行してください"
+{{- template "Brewfile" . }}
 EOF
-
-# mas（インストールには App Store サインインと管理者権限が必要。失敗は警告にして apply を継続する）
-# mas にはサインイン状態を調べるサブコマンドが無いので、事前判定せずに実行する
-if command -v mas >/dev/null 2>&1; then
-  cat <<'EOF' | brew bundle --file=/dev/stdin || echo "warning: 一部の mas インストールに失敗。App Store にサインインしてから対話シェルで再実行してください"
-{{- range $set := $sets }}
-{{- range $set.mas }}
-mas "{{ .name }}", id: {{ .id }}
-{{- end }}
-{{- end }}
-EOF
-fi
 {{- end }}

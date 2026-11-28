@@ -50,7 +50,6 @@ xcode-select -p || xcode-select --install
 Claude は続きを実行する。
 
 ```bash
-grep -qs 'brew shellenv' ~/.zprofile || echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> ~/.zprofile
 eval "$(/opt/homebrew/bin/brew shellenv)"
 brew install chezmoi
 chezmoi --version
@@ -103,11 +102,13 @@ security add-generic-password -s anthropic-api-key -a zerebom -w
 
 ## 7. dotfiles を入れる
 
-先に、上書きされるファイルを退避する。
+先に dotfiles を clone し（この時点では何も配置しない）、上書きされるファイルを退避する。
 
 ```bash
+eval "$(/opt/homebrew/bin/brew shellenv)"
+chezmoi init --ssh zerebom/dotfiles
 backup=~/dotfiles-backup-$(/bin/date +%Y%m%d-%H%M%S)
-for f in .zshrc .zshenv .gitconfig .tmux.conf .ssh/config .claude/CLAUDE.md .claude/settings.json; do
+chezmoi managed --include=files | while IFS= read -r f; do
   [ -e "$HOME/$f" ] && mkdir -p "$backup/$(dirname "$f")" && cp -p "$HOME/$f" "$backup/$f" && echo "退避: $f"
 done
 [ -e ~/.config/nvim ] && [ ! -L ~/.config/nvim ] && mv ~/.config/nvim ~/.config/nvim.bak && echo "退避: .config/nvim"
@@ -130,8 +131,7 @@ chezmoi init --apply --force zerebom/dotfiles 2>&1 | tee ~/chezmoi-init.log
 
 ```bash
 chezmoi data --format=json | jq '{computerName, hostType, isWork, email}'
-grep -niE 'warning|error|failed' ~/chezmoi-init.log
-chezmoi git -- remote set-url origin git@github.com:zerebom/dotfiles.git
+grep -niE 'warning|error|failed|not found' ~/chezmoi-init.log
 ```
 
 ## 8. パスワードが要るアプリを入れる
@@ -144,12 +144,10 @@ bash <(chezmoi execute-template < "$(chezmoi source-path)/run_onchange_before_in
 
 パスワードが要るのは karabiner-elements、azookey、google-drive、logi-options+ と、会社用の zoom。App Store のアプリも管理者権限が要る。ここでも App Store のアプリが入らないときは、App Store の画面から入れる。
 
-エディタ拡張は、手順 7 の時点で `code` と `cursor` が入っていなければ飛ばされている。次で入れ直す。
+手順 7 のログに `CLI not found` か `extensions: <数> failed` が出たエディタだけ、拡張を入れ直す。`vscode` の部分は対象に合わせて `cursor` に変える。
 
 ```bash
-for s in install-vscode-extensions install-cursor-extensions; do
-  bash <(chezmoi execute-template < "$(chezmoi source-path)/run_onchange_$s.sh.tmpl")
-done
+bash <(chezmoi execute-template < "$(chezmoi source-path)/run_onchange_install-vscode-extensions.sh.tmpl")
 ```
 
 Neovim のプラグインを入れる。
@@ -184,22 +182,11 @@ Google Docs、Sheets、Slides のアプリは Google Drive に付属する。Goo
 
 ## 11. 入ったかを確かめる
 
-足りないものだけが表示される。何も表示されなければ揃っている。
+Homebrew と App Store の分は、足りないものがあれば名前が表示される。揃っていれば `The Brewfile's dependencies are satisfied.` と出る。手動で入れるアプリは、足りないものだけが表示される。
 
 ```bash
 eval "$(/opt/homebrew/bin/brew shellenv)"
-data=$(chezmoi data --format=json)
-sel='.packages.darwin as $p | [$p.common] + (if .isWork then [$p.work] else [] end) | .[]'
-jq -r "$sel | .brews[]" <<<"$data" | while read -r f; do
-  brew list --formula "${f##*/}" </dev/null >/dev/null 2>&1 || echo "未導入 formula: $f"
-done
-jq -r "$sel | .casks[]" <<<"$data" | while read -r c; do
-  brew list --cask "$c" </dev/null >/dev/null 2>&1 || echo "未導入 cask: $c"
-done
-installed=$(mas list | awk '{print $1}')
-jq -r "$sel | .mas[] | \"\(.id) \(.name)\"" <<<"$data" | while read -r id name; do
-  grep -qx "$id" <<<"$installed" || echo "未導入 App Store: $name ($id)"
-done
+chezmoi execute-template '{{ template "Brewfile" . }}' | brew bundle check --verbose --no-upgrade --file=-
 for a in Kanary Orca; do
   [ -d "/Applications/$a.app" ] || echo "未導入 手動: $a"
 done
@@ -214,7 +201,7 @@ readlink ~/.config/nvim        # chezmoi のソースの nvim を指す
 ghq list | wc -l
 ```
 
-私用の Mac では、次の 3 つがどれも何も表示しないことも確かめる。
+私用の Mac では、会社用の代表的な項目が入っていないことも確かめる。次の 3 つはどれも何も表示しない。
 
 ```bash
 chezmoi managed | grep -E 'herdr|linear-voice|prefect|smart-tag|sprint-planning'
