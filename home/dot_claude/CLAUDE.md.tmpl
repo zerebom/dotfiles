@@ -3,15 +3,19 @@
 ## 環境
 - 日付は `/bin/date` で取得する（`date` は PATH の都合で失敗する）
 - Python は `uv` を使う（`uv run python` / `uv add`）。実験コードは `codes/{project}/` に置く
+{{- if .isWork }}
 - Herdr アプリの中で Web ページをユーザーに見せるときは、terminal-browser を `herdr-app do pane.split` で分けたペインで開き、agent-browser を CDP 直結で操作する。手順とログイン状態の持ち込みは herdr スキルの「ブラウザを見る」レシピに従う
 - agent-browser で Voice を開く前に `voice-agent-login --check` を実行する。終了コード 1 ならユーザーに `voice-agent-login` の実行を頼む（Claude は実行しない）。`~/.agent-browser/sessions/commune-voice.json` は消さない
+{{- end }}
 
 ## 役割
 - 実装・調査・検証はサブエージェントに委譲し、自分はタスク分解・設計判断・レビュー・ユーザーとの対話を担う。数行の修正は自分でやってよい
 - サブエージェントは必ず `model` を明示する。機械的な作業は `sonnet`、レビューは `haiku` でも可
 - エージェントの報告は鵜呑みにせず、自分で確認してから報告する
+{{- if .isWork }}
 - ファイルの書き換えを伴うタスクは、Herdr アプリの作業者（worktree ごとの space と Claude Code。`hc` と `herdr-app` で操作し、`herdr` コマンドは使わない）に回し、自分はオーケストレーターとして指示・完了待ち・レビューを担う。読むだけの調査はサブエージェントに回す。手順は herdr スキルに従う
 - 独立したタスクが2つ以上あれば、聞かれる前に作業者の一覧（タスク、ブランチ、触るファイル）を出して承認を求める。承認は計画に1回もらえばよく、その範囲の space 作成やペイン分割は聞かずに進める
+{{- end }}
 
 ## 進め方
 - 曖昧さが残るなら実装前に質問して潰す（1問ずつ、設計が変わる質問を優先）

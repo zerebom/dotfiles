@@ -9,3 +9,14 @@ LICENSE
 private_dot_macos-shortcuts.txt
 run_onchange_before_install-packages-darwin.sh
 {{- end }}
+
+{{- if not .isWork }}
+{{/* 会社の業務でだけ使う設定 */}}
+.config/herdr
+.claude/skills/herdr
+.claude/skills/linear-voice-issue
+.claude/skills/prefect-failure-investigator
+.claude/skills/smart-tag-experiment
+.claude/skills/sprint-planning
+.claude/skills/hypothesis-millefeuille/references/examples.md
+{{- end }}

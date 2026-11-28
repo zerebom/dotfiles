@@ -77,7 +77,6 @@
       "Skill(skill-creator)",
       "Skill(doc-co-creation)",
       "Skill(imagegen)",
-      "Bash(git -C /Users/zerebom/ghq/github.com/dayone-jp/commune-pdm log --oneline --all)",
       "Bash(git worktree:*)",
       "Bash(head:*)",
       "Bash(git check-ignore:*)",
@@ -152,7 +151,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash '/Users/higuchi.kokoro/.claude/hooks/herdr-agent-state.sh' session",
+            "command": "f=\"$HOME/.claude/hooks/herdr-agent-state.sh\"; [ ! -f \"$f\" ] || bash \"$f\" session",
             "timeout": 10
           }
         ]

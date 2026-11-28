@@ -17,12 +17,21 @@ if [ ! -s "$LIST" ]; then
   exit 0
 fi
 
-count=$(wc -l < "$LIST" | tr -d ' ')
+repos() {
+{{- if .isWork }}
+  cat "$LIST"
+{{- else }}
+  # 会社の org は私用 Mac に clone しない
+  grep -v '^github\.com/dayone-jp/' "$LIST"
+{{- end }}
+}
+
+count=$(repos | wc -l | tr -d ' ')
 echo "==> ghq get で $count 個のリポジトリを並列クローン（既存は skip）"
 
 # ghq list の出力（github.com/owner/name）を `ghq get` で再取得
 # 並列度4、失敗しても他は続行
-xargs -P 4 -n 1 -I {} ghq get -p {} < "$LIST" || true
+repos | xargs -P 4 -n 1 -I {} ghq get -p {} || true
 
 echo "ghq clone done"
 {{- else }}
