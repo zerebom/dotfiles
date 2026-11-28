@@ -176,6 +176,7 @@ Google Docs、Sheets、Slides のアプリは Google Drive に付属する。Goo
 - Hammerspoon、MonitorControl、CleanShot X、ShowyEdge、Amical、Typeless、Raycast: 求められる権限（アクセシビリティ、画面収録、マイク）を許可する
 - CleanShot X: ライセンスを入れる
 - Google Chrome、Google Drive、Claude、ChatGPT、Notion、Todoist、Spotify などにサインインする
+- Orca のターミナルの見た目: Orca は Ghostty の設定を読まないので、Ghostty の設定を取り込む。Claude が行う。Orca のターミナルの中で動く Claude Code は、Orca の画面を閉じても止まらない。`osascript -e 'quit app "Orca"'` で閉じ、`open -a /Applications/Orca.app --args --remote-debugging-port=9333` で開き直し、`agent-browser connect 9333` でつなぐ。設定（アカウントのメニューの「設定」）の「外観」で「Ghostty からインポート」を押す。フォント（PlemolJP Console NF、16）とダークテーマ（Catppuccin Frappe）が入ったかを確かめたら、Orca を閉じて、デバッグ用のポートを付けずに開き直す
 - Raycast の設定: 会社用の Mac から書き出したファイルなので、取り込むかをユーザーが決める。取り込むときは `make -C "$(chezmoi source-path)/.." raycast-import` を実行し、画面で Import を押す
 - 最後に再起動する（Logi Options+ の反映に必要）
 
