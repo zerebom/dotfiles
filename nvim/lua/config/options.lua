@@ -40,3 +40,7 @@ opt.fileencoding = "utf-8"
 
 -- Auto-reload files changed outside of Neovim
 opt.autoread = true
+
+vim.g.lazyvim_python_lsp = "ty"
+
+vim.g.ai_cmp = false

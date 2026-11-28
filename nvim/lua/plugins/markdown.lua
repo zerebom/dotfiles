@@ -1,3 +1,5 @@
+local list_filetypes = { "markdown", "text", "tex", "plaintex", "norg" }
+
 return {
   -- Notion ライクな箇条書き体験：
   --   - <CR> でマーカー＋同インデントを自動継続
@@ -5,21 +7,20 @@ return {
   --   - 番号リストを自動リナンバー
   {
     "gaoDean/autolist.nvim",
-    ft = { "markdown", "text", "tex", "plaintex", "norg" },
-    config = function()
-      local autolist = require("autolist")
-      autolist.setup()
-
-      vim.keymap.set("i", "<CR>", "<CR><cmd>AutolistNewBullet<cr>")
-      vim.keymap.set("n", "o", "o<cmd>AutolistNewBullet<cr>")
-      vim.keymap.set("n", "O", "O<cmd>AutolistNewBulletBefore<cr>")
-      vim.keymap.set("n", "<CR>", "<cmd>AutolistToggleCheckbox<cr><CR>")
-      vim.keymap.set("i", "<Tab>", "<Esc>><cmd>AutolistRecalculate<cr>a<Space>")
-      vim.keymap.set("i", "<S-Tab>", "<Esc><<cmd>AutolistRecalculate<cr>a")
-      vim.keymap.set("n", ">>", ">><cmd>AutolistRecalculate<cr>")
-      vim.keymap.set("n", "<<", "<<<cmd>AutolistRecalculate<cr>")
-      vim.keymap.set("n", "dd", "dd<cmd>AutolistRecalculate<cr>")
-    end,
+    ft = list_filetypes,
+    opts = {},
+    -- keys.ftはlazy.nvimがFileTypeごとにバッファローカルで登録する。
+    keys = {
+      { "<CR>", "<CR><cmd>AutolistNewBullet<cr>", mode = "i", ft = list_filetypes },
+      { "o", "o<cmd>AutolistNewBullet<cr>", ft = list_filetypes },
+      { "O", "O<cmd>AutolistNewBulletBefore<cr>", ft = list_filetypes },
+      { "<CR>", "<cmd>AutolistToggleCheckbox<cr><CR>", ft = list_filetypes },
+      { "<Tab>", "<Esc>><cmd>AutolistRecalculate<cr>a<Space>", mode = "i", ft = list_filetypes },
+      { "<S-Tab>", "<Esc><<cmd>AutolistRecalculate<cr>a", mode = "i", ft = list_filetypes },
+      { ">>", ">><cmd>AutolistRecalculate<cr>", ft = list_filetypes },
+      { "<<", "<<<cmd>AutolistRecalculate<cr>", ft = list_filetypes },
+      { "dd", "dd<cmd>AutolistRecalculate<cr>", ft = list_filetypes },
+    },
   },
 
   -- ビジュアル選択で <Tab> / <S-Tab> → インデント増減（選択維持）

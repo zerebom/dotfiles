@@ -29,8 +29,8 @@ macos-titlebar-style = tabs
 # -------------------------------------------
 # Font Settings
 # -------------------------------------------
-# PlemolJP35 Console NF: 日本語対応 + Nerd Fonts アイコン
-font-family = PlemolJP35 Console NF
+# 35 版（英数字:日本語 = 3:5）は日本語が2セル幅の中で小さく描かれて字間が空くため、1:2 版を使う
+font-family = PlemolJP Console NF
 
 # フォントサイズ (pt)
 font-size = 16
@@ -51,6 +51,9 @@ keybind = ctrl+l=goto_split:right
 # Claude Code用: 改行を送信
 keybind = shift+enter=text:\x0a
 keybind = ctrl+j=text:\x0a
+
+# Cmd+S を CSI u（115=s, 9=super）で送り、nvim で <D-s> として受ける。ctrl+s は herdr の prefix なので使えない
+keybind = super+s=csi:115;9u
 
 # -------------------------------------------
 # Shell Integration

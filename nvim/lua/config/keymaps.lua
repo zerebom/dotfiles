@@ -20,10 +20,6 @@ map("n", "Q", function()
   Snacks.bufdelete()
 end, { desc = "Delete buffer" })
 
--- Move through wrapped lines
-map("n", "j", "gj", { desc = "Move down (wrapped)" })
-map("n", "k", "gk", { desc = "Move up (wrapped)" })
-
 -- ノーマルモードの矢印 = ウィンドウ移動
 -- Karabiner で left_ctrl+hjkl → 矢印 にしているため、nvim には <C-h> ではなく <Left> が届く。
 -- これにより Ctrl+hjkl が tmux 感覚のウィンドウ移動になる（カーソル移動は素の hjkl が担当）
@@ -43,6 +39,16 @@ map("n", "<leader>fH", function()
   Snacks.picker.grep({ hidden = true })
 end, { desc = "Grep (hidden)" })
 
+-- Find files including git-ignored ones (.gitignoreを無視して検索)
+map("n", "<leader>fI", function()
+  Snacks.picker.files({ ignored = true })
+end, { desc = "Find Files (ignored)" })
+
+-- Grep including git-ignored files (.gitignoreを無視して全文検索)
+map("n", "<leader>fG", function()
+  Snacks.picker.grep({ ignored = true })
+end, { desc = "Grep (ignored)" })
+
 -- Yank current file path to clipboard (yp: relative, yP: absolute)
 map("n", "<leader>yp", function()
   local path = vim.fn.expand("%:.")
@@ -55,3 +61,6 @@ map("n", "<leader>yP", function()
   vim.fn.setreg("+", path)
   vim.notify("Copied: " .. path)
 end, { desc = "Yank absolute path" })
+
+-- Ghostty が Cmd+S を <D-s> として送る。LazyVim の <C-s>（保存）に委ねる
+map({ "i", "x", "n", "s" }, "<D-s>", "<C-s>", { remap = true, desc = "Save File" })

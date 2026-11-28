@@ -84,9 +84,13 @@ return {
         },
         hide = { cursorline = true },
         render = function(props)
-          local fname = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(props.buf), ":t")
+          local path = vim.api.nvim_buf_get_name(props.buf)
+          local fname = vim.fn.fnamemodify(path, ":t")
+          local parent = vim.fn.fnamemodify(path, ":h:t")
+          local label = path ~= "" and parent ~= "" and parent .. "/" .. fname or fname
           if fname == "" then
             fname = "[No Name]"
+            label = fname
           end
           local ft_icon, ft_color = devicons.get_icon_color(fname)
           local modified = vim.bo[props.buf].modified
@@ -94,7 +98,7 @@ return {
 
           return {
             ft_icon and { " ", ft_icon, " ", guifg = ft_color } or "",
-            { fname, gui = modified and "bold,italic" or "bold", guifg = active and C.text or C.overlay0 },
+            { label, gui = modified and "bold,italic" or "bold", guifg = active and C.text or C.overlay0 },
             modified and { " ● ", guifg = C.peach } or " ",
             diagnostics(props),
           }

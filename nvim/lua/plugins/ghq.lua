@@ -1,5 +1,5 @@
 -- ghq リポジトリ一覧を Snacks.picker で開く(旧: telescope-ghq からの移行)。
--- <Space>gr で `ghq list` の結果を一覧表示し、選んだリポジトリへ移動して
+-- <Space>fQ で `ghq list` の結果を一覧表示し、選んだリポジトリへ移動して
 -- そのままファイル検索(Snacks files)を開く。
 -- Telescope への依存をなくし、picker を Snacks に統一するためのファイル。
 return {
@@ -7,7 +7,7 @@ return {
     "folke/snacks.nvim",
     keys = {
       {
-        "<Space>gr",
+        "<leader>fQ",
         function()
           Snacks.picker.pick({
             source = "ghq",
