@@ -55,6 +55,9 @@ packages:
         - satococoa/tap/wtp
         - k1low/tap/mo
         - laishulu/homebrew/macism   # nvim の im-select が使う
+        - docker
+        - docker-compose
+        - colima
       casks:
         - ghostty
         - google-chrome
@@ -91,6 +94,10 @@ packages:
         - google-drive
         - chatgpt-classic
         - herdr-app
+        - slack
+        - discord
+        - linear
+        - gcloud-cli
       mas:
         - { name: Kindle,  id: 302584613 }
         - { name: Pages,   id: 361309726 }
@@ -100,15 +107,8 @@ packages:
         - cloud-sql-proxy
         - mysql-client@8.0   # Homebrew が 2027-04-30 に無効化する予定
         - tfenv
-        - docker
-        - docker-compose
-        - colima
       casks:
-        - slack
-        - discord
         - zoom
-        - linear
-        - gcloud-cli
       mas:
         - { name: Bitwarden,       id: 1352778147 }
         - { name: Keynote,         id: 409183694 }
