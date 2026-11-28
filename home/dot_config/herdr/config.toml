@@ -27,6 +27,9 @@ next_workspace = "prefix+down"
 previous_agent = "prefix+p"
 next_agent = "prefix+n"
 
+# tmux の `bind-key ; last-pane` に合わせる
+last_pane = "prefix+semicolon"
+
 # 分割: tmux の `bind-key | split-window -h` / `bind-key - split-window -v` にキーを合わせる。
 # NOTE: split_vertical/split_horizontal のどちらが左右(side-by-side)/上下(stacked)になるかは
 # CLI からは検証できなかった。適用後に実際に prefix+| と prefix+- を試し、tmux と逆なら入れ替える。
@@ -37,8 +40,23 @@ split_vertical = "prefix+|"
 edit_scrollback = "prefix+v"
 
 [theme]
-name = "tokyo-night"
+name = "catppuccin"
 auto_switch = false
+
+[theme.custom]
+# Ghostty の背景透過を herdr のパネル上でも効かせる
+panel_bg = "reset"
 
 [ui]
 agent_panel_sort = "priority"
+status_indicators = "symbols"
+hide_tab_bar_when_single_tab = true
+tab_bar_right = [{ type = "datetime", format = "%m/%d %H:%M" }]
+show_agent_labels_on_pane_borders = true
+
+[ui.sidebar.agents]
+row_gap = 1
+rows = [["state_icon", "workspace", "tab"], ["terminal_title_stripped"]]
+
+[ui.sidebar.spaces]
+row_gap = 1

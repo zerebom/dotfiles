@@ -20,87 +20,29 @@ chezmoi re-add              # 手元の変更を source-state に取り込み
 chezmoi data                # template に渡る変数を JSON で確認
 chezmoi managed             # 管理対象パスの一覧
 chezmoi execute-template < FILE   # 単一テンプレを試し展開
-chezmoi state delete-bucket --bucket=scriptState   # run_once / run_onchange の再実行
+chezmoi state delete-bucket --bucket=scriptState   # run_once の再実行
+chezmoi state delete-bucket --bucket=entryState    # run_onchange の再実行
 ```
 
-**source-state 場所:** 旧PCでの作業中は `~/.dotfiles/home/`、新PCで `chezmoi init zerebom` 後は `~/.local/share/chezmoi/home/`。`.chezmoiroot` (= "home") で `home/` 配下のみが管理対象。
+**source-state 場所:** `chezmoi source-path` で確かめる（`chezmoi init zerebom/dotfiles` した PC では `~/.local/share/chezmoi/home/`）。`.chezmoiroot` (= "home") で `home/` 配下のみが管理対象。
 
 ---
 
-## 新PCセットアップ（30分タイマー）
+## 会社用と私用の分け方
 
-> 想定: 仕事PC `CMPC0397` または個人 Mac。Apple Silicon。
+新しい PC のセットアップ手順は [`migration.md`](migration.md) にある。
 
-### 0:00 — 前準備（事前にUSB/AirDropで持ち込む）
+会社用かどうかは `home/.chezmoi.toml.tmpl` がマシン名で判定する（`CMPC0397` と `CMPC0113` が会社用、それ以外は私用）。会社用でだけ入るものは次の場所で分けている。
 
-1. シークレット投入用メモ（後述の `secret-bootstrap.sh`）
-2. App Store サインイン状態を整えておく（mas で再投入のため）
+| 対象 | 分ける場所 |
+|---|---|
+| アプリとコマンド | `home/.chezmoidata/packages.yaml` の `work` |
+| ファイルとディレクトリ | `home/.chezmoiignore` の `if not .isWork` |
+| `~/.claude/CLAUDE.md` の一部の行 | `home/dot_claude/CLAUDE.md.tmpl` の `if .isWork` |
+| clone するリポジトリ | `home/run_once_after_clone-ghq-repos.sh.tmpl` |
+| git のメールアドレス | `home/.chezmoi.toml.tmpl` の `email` |
 
-### 0:00–0:05 — 素の macOS から chezmoi まで
-
-```bash
-# Xcode CLT
-xcode-select --install
-
-# Homebrew (Apple Silicon)
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> ~/.zprofile
-eval "$(/opt/homebrew/bin/brew shellenv)"
-
-# chezmoi
-brew install chezmoi
-```
-
-### 0:05 — keychain に必要なシークレットを投入
-
-```bash
-security add-generic-password -s github-token       -a zerebom -w <new-token>
-security add-generic-password -s gemini-api-key     -a zerebom -w <key>
-security add-generic-password -s anthropic-api-key  -a zerebom -w <key>
-```
-
-> 投入が無いキーは `secrets.zsh.tmpl` で空文字に fallback するため、最低限 GITHUB_TOKEN だけでもOK。
-
-### 0:06 — chezmoi 一発展開
-
-```bash
-chezmoi init zerebom --apply
-# = git clone git@github.com:zerebom/dotfiles.git ~/.local/share/chezmoi
-#   その後 ~/ 直下に dotfile を展開
-#   run_onchange_before_install-packages-darwin.sh が実行され brew bundle が走る
-```
-
-ホスト分岐は `scutil --get ComputerName` の結果で自動判定（`CMPC0397` → `work-new`、`CMPC0113` → `work-old`、それ以外 → `personal`）。
-
-### 0:10–0:25 — パッケージ install（ネット次第）
-
-`run_onchange_before_install-packages-darwin.sh` は init 内で走るが、初回はキャッシュなしで時間がかかる。中断したら手動で：
-
-```bash
-~/.local/share/chezmoi/home/run_onchange_before_install-packages-darwin.sh.tmpl  # 直接は走らせない
-chezmoi apply --force                                                            # スクリプト再実行
-# もしくは brew bundle install を生 Brewfile を吐かせて単体実行
-```
-
-### 0:25 — 拡張機能と nvim
-
-```bash
-# Cursor / VS Code を起動して CLI を有効化（"Shell Command: Install 'cursor' command in PATH"）
-# その後 chezmoi apply を再実行すると run_onchange_install-{cursor,vscode}-extensions.sh が走り
-# 137 + 125 個の拡張機能が再インストールされる
-chezmoi apply
-
-# nvim: ~/.config/nvim → ~/.local/share/chezmoi/nvim を symlink
-# run_once_after_setup-nvim-symlink.sh.tmpl が初回 apply 後に実行
-nvim     # 起動して Lazy が plugin を解決
-```
-
-### 0:30 — 動作確認
-
-- `ghostty` を起動 → starship プロンプト表示
-- `git config --get user.email` → 仕事PCなら `higuchi.kokoro@commune.co.jp`
-- `mas list` → AppStore 6個揃う
-- `cursor --list-extensions | wc -l` → 137 程度
+`CLAUDE.md.tmpl` はテンプレートなので `chezmoi re-add` で取り込めない。`~/.claude/CLAUDE.md` を直接直したときは、同じ変更をソースに手で書き写す。
 
 ---
 
@@ -158,12 +100,128 @@ code   --list-extensions > home/.assets/vscode-extensions.txt
 
 ---
 
+## 設定の継続同期
+
+dotfile だけで完結しない macOS の設定やアプリのデータを同期する仕組み。
+
+### カバー範囲
+
+| 種別 | 仕組み | 対応 |
+|---|---|---|
+| dotfile（`~/.zshrc` 等） | chezmoi で直接ミラー | ✅ 既定 |
+| Karabiner | `~/.config/karabiner/karabiner.json` を chezmoi 管理 | ✅ |
+| **macOS defaults**（KeyRepeat / Dock / Finder 等の単一値） | **`bin/capture-macos-defaults` → YAML → run_onchange で defaults write** | ✅ |
+| **Hot Corners** | macos-defaults.yaml の `wvous-*-corner` で表現 | ✅ |
+| **Cursor user settings** | `home/Library/Application Support/Cursor/User/` を chezmoi 直接管理 | ✅ |
+| **Claude Code カスタム** | `home/dot_claude/{agents,commands,skills,output-styles,hooks,settings.json}` | ✅ |
+| **SSH config** | `home/private_dot_ssh/config` で chezmoi 管理（鍵は除外） | ✅ |
+| **Dock pinned apps の順序** | `defaults export` で plist、apply で `defaults import` | ✅ |
+| **Login Items（自動起動アプリ）** | osascript で list → YAML、apply で再構築 | ✅ |
+| **ghq クローン済みリポ一覧** | `ghq list` → txt、apply で `xargs ghq get` | ✅ |
+| **Text Replacements / 日本語IMEユーザ辞書** | `plutil -extract NSUserDictionaryReplacementItems` で plist 化、apply で PlistBuddy 経由で書き戻し | ✅ |
+| **AppleSymbolicHotKeys**（Spotlight Cmd+Space 無効化など） | `defaults export com.apple.symbolichotkeys` で plist、apply で `defaults import` | ✅ |
+| **Raycast** | アプリの Export/Import（`.rayconfig` を commit） | ✅（手動 GUI） |
+| 秘密鍵 / GPG / AWS / GCP creds | keychain or 1Password（commit しない） | ❌ 別管理 |
+| iCloud 同期物（Cursor account, Obsidian Vault） | 諦める（アプリ任せ） | ❌ |
+
+### 会社用の Mac での吸い上げ
+
+capture は会社用の Mac だけで実行する。私用の Mac で `capture-claude` や `capture-ghq` を実行すると、私用に入れていない会社用のスキルとリポジトリがソースから消える。このリポジトリは公開なので、commit する前に差分に会社の情報が無いことを確かめる。
+
+```bash
+cd "$(chezmoi source-path)/.."
+git pull
+
+# 全部まとめて吸い上げ
+make capture
+
+# 個別なら
+make capture-macos       # macOS defaults
+make capture-cursor      # Cursor settings.json / keybindings.json / snippets/
+make capture-claude      # Claude Code agents/commands/skills/output-styles/hooks/settings.json
+make capture-ssh         # ~/.ssh/config（鍵は除外）
+make capture-dock        # Dock plist
+make capture-login-items # Login Items YAML
+make capture-ghq         # ghq list
+make capture-text-replacements # Text Replacements / 日本語IMEユーザ辞書
+make capture-symbolichotkeys   # システムホットキー全般（Spotlight 無効化など）
+
+# 差分確認 → commit & push
+git diff home/
+git add home/ bin/
+git commit -m "chore: refresh captures from $(scutil --get ComputerName)"
+git push
+```
+
+`capture-macos-defaults` は `home/.chezmoidata/macos-defaults.yaml` に既存リストされた **キーのみ** 読みに行く。新規キーを足すには YAML に空エントリを足してから capture を再実行。
+
+### Raycast の手動 export
+
+CLI で吸い上げられないので GUI 操作:
+
+1. Raycast を起動 → `⌘,` で Settings
+2. **Advanced** タブ → **Export** ボタン
+3. 出力先をリポジトリの `home/.assets/raycast-settings.rayconfig` に指定
+4. `git add home/.assets/raycast-settings.rayconfig && git commit && git push`
+
+### 設定を取り込む側の PC
+
+```bash
+chezmoi git pull
+chezmoi status        # 手元で書き換わったファイルがあれば、先にソースへ取り込む
+chezmoi apply --force
+
+# Raycast だけ GUI Import が必要
+make -C "$(chezmoi source-path)/.." raycast-import
+```
+
+`chezmoi apply` で以下が走る:
+- macOS defaults（`run_onchange_after_apply-macos-defaults.sh`）
+- Dock plist の import（`run_onchange_after_apply-dock.sh`）
+- Login Items の再構築（`run_onchange_after_apply-login-items.sh`）
+- Text Replacements / ユーザ辞書の再構築（`run_onchange_after_apply-text-replacements.sh`）
+- システムホットキーの再構築（`run_onchange_after_apply-symbolichotkeys.sh`、Spotlight 無効化＋Raycast 再起動）
+- ghq の一括 clone（`run_once_after_clone-ghq-repos.sh`、初回のみ）
+- Cursor / Claude のファイルが配置される（chezmoi 直接管理）
+
+### 追加したい設定キーがあるとき
+
+#### macOS defaults
+
+`home/.chezmoidata/macos-defaults.yaml` に空項目を足してから `make capture-macos`:
+
+```yaml
+- domain: "com.apple.menuextra.battery"
+  key: "ShowPercent"
+  type: "-bool"
+  value: null
+```
+
+#### 別アプリの設定ファイル
+
+`home/` 以下に直接置けば chezmoi が管理する。例えば `~/Library/Application Support/Foo/Bar.json` なら:
+
+```bash
+mkdir -p home/Library/Application\ Support/Foo
+cp ~/Library/Application\ Support/Foo/Bar.json home/Library/Application\ Support/Foo/Bar.json
+git add home/Library
+git commit -m "chore: capture Foo settings"
+```
+
+### 制限
+
+- **Spotlight `orderedItems`** など array/dict 型の defaults は YAML key/value で表現できない。`defaults export com.apple.Spotlight home/.assets/spotlight.plist` 方式にした方が良い場合がある（必要時に追加）。
+- **Login Items** は **アプリのフルパスがマッチする** 必要あり。新PC で `/Applications/X.app` が無いと skip される。
+- **Karabiner-Elements** 等 sudo インストールが必要な cask は `brew bundle` 内で必ず失敗するが apply 全体は止まらない（失敗は警告になる）。入れ方は `migration.md` の手順 8、初回の権限の許可は手順 10 にある。
+
+---
+
 ## トラブルシューティング
 
 | 症状 | 対処 |
 |---|---|
 | `chezmoi apply` が TTY を要求 | `--force` を付ける（自動判断 = 上書き） |
-| `run_onchange_*` が再実行されない | hash 変化が無い。スクリプト冒頭の `# packages hash:` 行を確認、または `chezmoi state delete-bucket --bucket=scriptState` |
+| `run_onchange_*` が再実行されない | 内容が変わっていない。`bash <(chezmoi execute-template < "$(chezmoi source-path)/<スクリプト名>.tmpl")` で個別に実行する |
 | `keyring` / `security` が値を返さない | `secrets.zsh.tmpl` は空文字 fallback で展開されるが、実行時 `echo $GITHUB_TOKEN` が空。投入し直し |
 | `scutil --get ComputerName` が想定と違う | `sudo scutil --set ComputerName <name>` で設定。`HostName` / `LocalHostName` は別物だが今回は触らない |
 | Apple Silicon で `/usr/local/bin/brew` が混在 | 旧 Intel brew を `/usr/local/bin/brew uninstall` してから新規セットアップ |

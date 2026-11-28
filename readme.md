@@ -1,4 +1,6 @@
-### install
+新しい Mac のセットアップは [docs/migration.md](docs/migration.md) の手順に従う。
+
+### 手元の clone から入れ直すとき
 ```
 git clone git@github.com:zerebom/dotfiles.git
 make install
