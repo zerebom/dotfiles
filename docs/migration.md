@@ -164,7 +164,6 @@ nvim --headless "+Lazy! restore" +qa
 |---|---|
 | Kanary | https://kanary.to |
 | Orca（stablyai） | https://github.com/stablyai/orca/releases 。Homebrew の `orca` は別のアプリ |
-| Herdr（会社用の Mac だけ） | https://herdr.dev |
 
 Google Docs、Sheets、Slides のアプリは Google Drive に付属する。Google Drive にサインインした後で `/Applications` にあるかを確かめる。
 
@@ -204,8 +203,8 @@ ghq list | wc -l
 私用の Mac では、会社用の代表的な項目が入っていないことも確かめる。次の 3 つはどれも何も表示しない。
 
 ```bash
-chezmoi managed | grep -E 'herdr|linear-voice|prefect|smart-tag|sprint-planning'
-grep -nE 'Voice|Herdr' ~/.claude/CLAUDE.md
+chezmoi managed | grep -E 'linear-voice|prefect|smart-tag|sprint-planning'
+grep -nE 'Voice|Commune|voice-agent-login' ~/.claude/CLAUDE.md
 ghq list | grep dayone-jp
 ```
 

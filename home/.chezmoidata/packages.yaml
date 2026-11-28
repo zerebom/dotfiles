@@ -90,6 +90,7 @@ packages:
         - nani
         - google-drive
         - chatgpt-classic
+        - herdr-app
       mas:
         - { name: Kindle,  id: 302584613 }
         - { name: Pages,   id: 361309726 }
@@ -107,7 +108,6 @@ packages:
         - discord
         - zoom
         - linear
-        - docker-desktop
         - gcloud-cli
       mas:
         - { name: Bitwarden,       id: 1352778147 }
