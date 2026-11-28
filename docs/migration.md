@@ -1,116 +1,235 @@
-# 設定の継続移行
+# 新しい Mac のセットアップ手順
 
-dotfile（chezmoi 管理）で完結しない macOS 個別設定 / アプリ独自データを **継続的に同期** するための仕組み。
+この手順書は、新しい Mac の Claude Code が上から順に実行する。終わると、`zerebom/dotfiles` で管理しているアプリと設定が入る。
 
-## カバー範囲
+## 読み方
 
-| 種別 | 仕組み | 対応 |
-|---|---|---|
-| dotfile（`~/.zshrc` 等） | chezmoi で直接ミラー | ✅ 既定 |
-| Karabiner | `~/.config/karabiner/karabiner.json` を chezmoi 管理 | ✅ |
-| **macOS defaults**（KeyRepeat / Dock / Finder 等の単一値） | **`bin/capture-macos-defaults` → YAML → run_onchange で defaults write** | ✅ |
-| **Hot Corners** | macos-defaults.yaml の `wvous-*-corner` で表現 | ✅ |
-| **Cursor user settings** | `home/Library/Application Support/Cursor/User/` を chezmoi 直接管理 | ✅ |
-| **Claude Code カスタム** | `home/dot_claude/{agents,commands,skills,output-styles,settings.json}` | ✅ |
-| **SSH config** | `home/private_dot_ssh/config` で chezmoi 管理（鍵は除外） | ✅ |
-| **Dock pinned apps の順序** | `defaults export` で plist、apply で `defaults import` | ✅ |
-| **Login Items（自動起動アプリ）** | osascript で list → YAML、apply で再構築 | ✅ |
-| **ghq クローン済みリポ一覧** | `ghq list` → txt、apply で `xargs ghq get` | ✅ |
-| **Text Replacements / 日本語IMEユーザ辞書** | `plutil -extract NSUserDictionaryReplacementItems` で plist 化、apply で PlistBuddy 経由で書き戻し | ✅ |
-| **AppleSymbolicHotKeys**（Spotlight Cmd+Space 無効化など） | `defaults export com.apple.symbolichotkeys` で plist、apply で `defaults import` | ✅ |
-| **Raycast** | アプリの Export/Import（`.rayconfig` を commit） | ✅（手動 GUI） |
-| 秘密鍵 / GPG / AWS / GCP creds | keychain or 1Password（commit しない） | ❌ 別管理 |
-| iCloud 同期物（Cursor account, Obsidian Vault） | 諦める（アプリ任せ） | ❌ |
+- **【ユーザーに依頼】** と書いた手順は、パスワード入力や画面操作が要る。Claude はユーザーに内容を伝え、終わったと返事があってから確かめるコマンドを実行して先へ進む
+- 印の無い手順は Claude が実行する
+- 「ターミナル」は macOS の Terminal.app を指す。パスワードを聞くコマンドは Claude Code の中では入力できないので、ユーザーがターミナルで実行する
+- Claude のシェルは環境変数を次のコマンドに引き継がないことがある。`brew` や `chezmoi` が見つからないときは、先頭で `eval "$(/opt/homebrew/bin/brew shellenv)"` を実行する
+- 秘密の情報（SSH の秘密鍵、API キー、トークン）は dotfiles に入っていない。チャットにも貼らない
 
-## 旧PC（設定が最新の PC）での運用
+## 0. 始める前に
+
+**【ユーザーに依頼】** Claude Code が未導入なら、ターミナルで次を実行してログインし、この手順書を渡す。
 
 ```bash
-cd ~/.dotfiles
-git checkout feat/chezmoi-migration  # cutover 前なら
-git pull
-
-# 全部まとめて吸い上げ
-make capture
-
-# 個別なら
-make capture-macos       # macOS defaults
-make capture-cursor      # Cursor settings.json / keybindings.json / snippets/
-make capture-claude      # Claude Code agents/commands/skills/output-styles/settings.json
-make capture-ssh         # ~/.ssh/config（鍵は除外）
-make capture-dock        # Dock plist
-make capture-login-items # Login Items YAML
-make capture-ghq         # ghq list
-make capture-text-replacements # Text Replacements / 日本語IMEユーザ辞書
-make capture-symbolichotkeys   # システムホットキー全般（Spotlight 無効化など）
-
-# 差分確認 → commit & push
-git diff home/
-git add home/ bin/
-git commit -m "chore: refresh captures from CMPC0113"
-git push
+curl -fsSL https://claude.ai/install.sh | bash
+~/.local/bin/claude
 ```
 
-`capture-macos-defaults` は `home/.chezmoidata/macos-defaults.yaml` に既存リストされた **キーのみ** 読みに行く。新規キーを足すには YAML に空エントリを足してから capture を再実行。
-
-## Raycast の手動 export
-
-CLI で吸い上げられないので GUI 操作:
-
-1. Raycast を起動 → `⌘,` で Settings
-2. **Advanced** タブ → **Export** ボタン
-3. 出力先を `~/.dotfiles/home/.assets/raycast-settings.rayconfig` に指定
-4. `git add home/.assets/raycast-settings.rayconfig && git commit && git push`
-
-## 新PC（設定を取り込む側）での運用
+## 1. マシンを確かめる
 
 ```bash
-git pull
-chezmoi apply --force
-
-# Raycast だけ GUI Import が必要
-make raycast-import
+sw_vers -productVersion
+uname -m
+scutil --get ComputerName
 ```
 
-`chezmoi apply` で以下が走る:
-- macOS defaults（`run_onchange_after_apply-macos-defaults.sh`）
-- Dock plist の import（`run_onchange_after_apply-dock.sh`）
-- Login Items の再構築（`run_onchange_after_apply-login-items.sh`）
-- Text Replacements / ユーザ辞書の再構築（`run_onchange_after_apply-text-replacements.sh`）
-- システムホットキーの再構築（`run_onchange_after_apply-symbolichotkeys.sh`、Spotlight 無効化＋Raycast 再起動）
-- ghq の一括 clone（`run_once_after_clone-ghq-repos.sh`、初回のみ）
-- Cursor / Claude のファイルが配置される（chezmoi 直接管理）
+- 前提は Apple Silicon（`arm64`）と macOS 26 以上（Pages と Numbers の App Store 版が 26 以上を要求する）
+- マシン名が `CMPC0397` か `CMPC0113` なら会社用として会社のアプリと設定も入る。それ以外は私用になる
+- どちらとして入れるかをユーザーに確かめる。名前を変えるときは **【ユーザーに依頼】** ターミナルで `sudo scutil --set ComputerName <名前>` を実行する
 
-## 追加したい設定キーがあるとき
-
-### macOS defaults
-
-`home/.chezmoidata/macos-defaults.yaml` に空項目を足してから `make capture-macos`:
-
-```yaml
-- domain: "com.apple.menuextra.battery"
-  key: "ShowPercent"
-  type: "-bool"
-  value: null
-```
-
-### 別アプリの設定ファイル
-
-`home/` 以下に直接置けば chezmoi が管理する。例えば `~/Library/Application Support/Foo/Bar.json` なら:
+## 2. Xcode Command Line Tools
 
 ```bash
-mkdir -p home/Library/Application\ Support/Foo
-cp ~/Library/Application\ Support/Foo/Bar.json home/Library/Application\ Support/Foo/Bar.json
-git add home/Library
-git commit -m "chore: capture Foo settings"
+xcode-select -p || xcode-select --install
 ```
 
-## 制限
+**【ユーザーに依頼】** ダイアログが出たら「インストール」を押し、完了まで待つ。`xcode-select -p` がパスを表示すれば済んでいる。
 
-- **Spotlight `orderedItems`** など array/dict 型の defaults は YAML key/value で表現できない。`defaults export com.apple.Spotlight home/.assets/spotlight.plist` 方式にした方が良い場合がある（必要時に追加）。
-- **Login Items** は **アプリのフルパスがマッチする** 必要あり。新PC で `/Applications/X.app` が無いと skip される。
-- **Karabiner-Elements** 等 sudo インストールが必要な cask は `brew bundle` 内で必ず失敗するが apply 全体は止まらない（`run_onchange_before_install-packages-darwin.sh.tmpl` で握り潰し済み）。これらは初回 GUI 操作が必須。
+## 3. Homebrew と chezmoi
 
-## 関連ドキュメント
+**【ユーザーに依頼】** ターミナルで次を実行する（管理者パスワードを聞かれる）。
 
-- chezmoi の運用全般: `docs/chezmoi.md`
-- 設計の経緯: `.steering/20260428-chezmoi-migration/`
+```bash
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+```
+
+Claude は続きを実行する。
+
+```bash
+grep -qs 'brew shellenv' ~/.zprofile || echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> ~/.zprofile
+eval "$(/opt/homebrew/bin/brew shellenv)"
+brew install chezmoi
+chezmoi --version
+```
+
+## 4. GitHub の SSH 鍵
+
+鍵は新しい Mac で作る。古い Mac から秘密鍵を持ち込まない。
+
+```bash
+ls ~/.ssh/id_ed25519.pub 2>/dev/null && echo "鍵がすでにある"
+```
+
+**【ユーザーに依頼】** 鍵が無ければ、ターミナルで次を実行する（パスフレーズを決めて入力する）。最後の行で公開鍵がクリップボードに入る。
+
+```bash
+ssh-keygen -t ed25519 -C "$(scutil --get ComputerName)"
+ssh-add --apple-use-keychain ~/.ssh/id_ed25519
+pbcopy < ~/.ssh/id_ed25519.pub
+```
+
+**【ユーザーに依頼】** https://github.com/settings/ssh/new に公開鍵を貼って登録する。
+
+**【ユーザーに依頼】** ターミナルで `ssh -T git@github.com` を実行する。初回は接続先の指紋が表示されるので、[GitHub が公開している指紋](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints)と一致することを確かめて `yes` と入力する。
+
+確かめる:
+
+```bash
+ssh -o BatchMode=yes -T git@github.com 2>&1 | grep 'successfully authenticated'
+```
+
+## 5. App Store
+
+**【ユーザーに依頼】** App Store を開いて Apple アカウントでサインインする。
+
+## 6. シークレット（後からでもよい）
+
+**【ユーザーに依頼】** 使うキーがあれば、ターミナルで次を実行してキーチェーンに入れる。`-w` を末尾に置くと値を画面で聞かれるので、シェルの履歴に残らない。値は各サービスの管理画面で新しく発行する。
+
+```bash
+security add-generic-password -s github-token      -a zerebom -w
+security add-generic-password -s gemini-api-key    -a zerebom -w
+security add-generic-password -s anthropic-api-key -a zerebom -w
+```
+
+- 登録していないキーは空文字になる
+- `anthropic-api-key` を入れると `ANTHROPIC_API_KEY` が設定され、Claude Code が API キーでの課金に切り替わることがある。使う場合だけ入れる
+- 後から入れたときは `chezmoi apply ~/.zsh/secrets.zsh` で反映する
+- 上の 3 つ以外のキーは、ユーザーが `~/.config/zsh/secrets.zsh` に `export 名前="値"` の形で書き、`chmod 600` する。このファイルは chezmoi の管理外
+
+## 7. dotfiles を入れる
+
+先に、上書きされるファイルを退避する。
+
+```bash
+backup=~/dotfiles-backup-$(/bin/date +%Y%m%d-%H%M%S)
+for f in .zshrc .zshenv .gitconfig .tmux.conf .ssh/config .claude/CLAUDE.md .claude/settings.json; do
+  [ -e "$HOME/$f" ] && mkdir -p "$backup/$(dirname "$f")" && cp -p "$HOME/$f" "$backup/$f" && echo "退避: $f"
+done
+[ -e ~/.config/nvim ] && [ ! -L ~/.config/nvim ] && mv ~/.config/nvim ~/.config/nvim.bak && echo "退避: .config/nvim"
+mkdir -p ~/ScreenShot
+```
+
+退避したファイルがあれば、中身を残す必要があるかをユーザーに確かめる。
+
+次のコマンドは、アプリの導入、設定ファイルの配置、macOS の設定、リポジトリの clone まで行う。時間がかかるので Claude はバックグラウンドで実行し、終了を待つ。
+
+```bash
+eval "$(/opt/homebrew/bin/brew shellenv)"
+chezmoi init --apply --force zerebom/dotfiles 2>&1 | tee ~/chezmoi-init.log
+```
+
+- **【ユーザーに依頼】** 途中で「System Events の制御を許可しますか」などの確認が出たら許可する（ログイン時に開くアプリの登録に使う）
+- パスワードが要るアプリはここでは失敗し、警告が出て先へ進む。次の手順で入れる
+
+終わったら判定と警告を確かめる。
+
+```bash
+chezmoi data --format=json | jq '{computerName, hostType, isWork, email}'
+grep -niE 'warning|error|failed' ~/chezmoi-init.log
+chezmoi git -- remote set-url origin git@github.com:zerebom/dotfiles.git
+```
+
+## 8. パスワードが要るアプリを入れる
+
+**【ユーザーに依頼】** 新しいターミナルを開いて次を実行し、聞かれたら管理者パスワードを入力する。
+
+```bash
+bash <(chezmoi execute-template < "$(chezmoi source-path)/run_onchange_before_install-packages-darwin.sh.tmpl")
+```
+
+パスワードが要るのは karabiner-elements、azookey、google-drive、logi-options+ と、会社用の zoom。App Store のアプリも管理者権限が要る。ここでも App Store のアプリが入らないときは、App Store の画面から入れる。
+
+エディタ拡張は、手順 7 の時点で `code` と `cursor` が入っていなければ飛ばされている。次で入れ直す。
+
+```bash
+for s in install-vscode-extensions install-cursor-extensions; do
+  bash <(chezmoi execute-template < "$(chezmoi source-path)/run_onchange_$s.sh.tmpl")
+done
+```
+
+Neovim のプラグインを入れる。
+
+```bash
+nvim --headless "+Lazy! restore" +qa
+```
+
+## 9. 手動で入れるアプリ
+
+**【ユーザーに依頼】** Homebrew に無いので、配布元から入れる。
+
+| アプリ | 配布元 |
+|---|---|
+| Kanary | https://kanary.to |
+| Orca（stablyai） | https://github.com/stablyai/orca/releases 。Homebrew の `orca` は別のアプリ |
+| Herdr（会社用の Mac だけ） | https://herdr.dev |
+
+Google Docs、Sheets、Slides のアプリは Google Drive に付属する。Google Drive にサインインした後で `/Applications` にあるかを確かめる。
+
+## 10. 画面で行う設定
+
+**【ユーザーに依頼】** アプリを一つずつ開き、サインインと権限の許可を行う。
+
+- Karabiner-Elements: 画面の案内に従ってドライバと入力監視を許可する
+- azooKey: 再ログインしてから、システム設定の入力ソースに追加する
+- Hammerspoon、MonitorControl、CleanShot X、ShowyEdge、Amical、Typeless、Raycast: 求められる権限（アクセシビリティ、画面収録、マイク）を許可する
+- CleanShot X: ライセンスを入れる
+- Google Chrome、Google Drive、Claude、ChatGPT、Notion、Todoist、Spotify などにサインインする
+- Raycast の設定: 会社用の Mac から書き出したファイルなので、取り込むかをユーザーが決める。取り込むときは `make -C "$(chezmoi source-path)/.." raycast-import` を実行し、画面で Import を押す
+- 最後に再起動する（Logi Options+ の反映に必要）
+
+## 11. 入ったかを確かめる
+
+足りないものだけが表示される。何も表示されなければ揃っている。
+
+```bash
+eval "$(/opt/homebrew/bin/brew shellenv)"
+data=$(chezmoi data --format=json)
+sel='.packages.darwin as $p | [$p.common] + (if .isWork then [$p.work] else [] end) | .[]'
+jq -r "$sel | .brews[]" <<<"$data" | while read -r f; do
+  brew list --formula "${f##*/}" </dev/null >/dev/null 2>&1 || echo "未導入 formula: $f"
+done
+jq -r "$sel | .casks[]" <<<"$data" | while read -r c; do
+  brew list --cask "$c" </dev/null >/dev/null 2>&1 || echo "未導入 cask: $c"
+done
+installed=$(mas list | awk '{print $1}')
+jq -r "$sel | .mas[] | \"\(.id) \(.name)\"" <<<"$data" | while read -r id name; do
+  grep -qx "$id" <<<"$installed" || echo "未導入 App Store: $name ($id)"
+done
+for a in Kanary Orca; do
+  [ -d "/Applications/$a.app" ] || echo "未導入 手動: $a"
+done
+```
+
+設定を確かめる。
+
+```bash
+chezmoi status                 # 表示が無いか、アプリが自分で書き換えたファイルだけ
+git config --get user.email    # 私用は gmail、会社用は会社のアドレス
+readlink ~/.config/nvim        # chezmoi のソースの nvim を指す
+ghq list | wc -l
+```
+
+私用の Mac では、次の 3 つがどれも何も表示しないことも確かめる。
+
+```bash
+chezmoi managed | grep -E 'herdr|linear-voice|prefect|smart-tag|sprint-planning'
+grep -nE 'Voice|Herdr' ~/.claude/CLAUDE.md
+ghq list | grep dayone-jp
+```
+
+確かめた結果と、残った未導入のものをユーザーに報告する。
+
+## この手順で入らないもの
+
+- `~/.claude/skills` のうち dotfiles に入れていないスキル、Claude Code のプラグインの中身
+- Hammerspoon や Orca など、`home/` に無いアプリの設定
+- bun、rustup など、Homebrew 以外の配布元から入れる開発ツール（必要になったときに入れる）
+- Obsidian の保管庫など、各アプリの同期に任せるデータ
+- 会社用の Mac で使う `voice-agent-login` などの自作コマンド
+
+設定の継続同期と日常の運用は [`chezmoi.md`](chezmoi.md) を参照。
