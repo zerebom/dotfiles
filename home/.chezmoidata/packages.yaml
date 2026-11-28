@@ -40,6 +40,21 @@ packages:
         - tree
         - wget
         - mas
+        - chezmoi
+        - mise
+        - go
+        - agent-browser
+        - gogcli         # Google Workspace CLI（csv2sheets スキルが使う）
+        - imagemagick
+        - poppler
+        - sox
+        - libomp
+        - task
+        - the_silver_searcher
+        # サードパーティ tap のものは tap 名まで書く（インストール処理がこの形を見て trust を付ける）
+        - satococoa/tap/wtp
+        - k1low/tap/mo
+        - laishulu/homebrew/macism   # nvim の im-select が使う
       casks:
         - ghostty
         - google-chrome
@@ -59,18 +74,41 @@ packages:
         - drawio
         - figma
         - miro
-        - todoist
+        - todoist-app
         - notion
         - tableplus
         - postman
         - font-plemol-jp-nf
+        - activitywatch
+        - azookey
+        - hammerspoon
+        - lm-studio
+        - terminal-browser
+        - typeless
+        - zed
+        - logi-options+
+        - nani
+        - google-drive
+        - chatgpt-classic
+      mas:
+        - { name: Kindle,  id: 302584613 }
+        - { name: Pages,   id: 361309726 }
+        - { name: Numbers, id: 361304891 }
     work:
+      brews:
+        - cloud-sql-proxy
+        - mysql-client@8.0   # Homebrew が 2027-04-30 に無効化する予定
+        - tfenv
+        - docker
+        - docker-compose
+        - colima
       casks:
         - slack
         - discord
         - zoom
-        - linear-linear
+        - linear
         - docker-desktop
+        - gcloud-cli
       mas:
         - { name: Bitwarden,       id: 1352778147 }
         - { name: Keynote,         id: 409183694 }
