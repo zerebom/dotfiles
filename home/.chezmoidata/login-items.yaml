@@ -6,4 +6,5 @@ loginItems:
   - { path: "/Applications/ShowyEdge.app", hidden: false }
   - { path: "/Applications/Amical.app", hidden: false }
   - { path: "/Applications/Raycast.app", hidden: false }
+  - { path: "/Applications/MonitorControl.app", hidden: false }
   - { path: "/Users/zerebom/Library/Application Support/Figma/FigmaAgent.app", hidden: false }
