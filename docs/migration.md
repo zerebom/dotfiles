@@ -4,7 +4,8 @@
 
 ## 読み方
 
-- **【ユーザーに依頼】** と書いた手順は、パスワード入力や画面操作が要る。Claude はユーザーに内容を伝え、終わったと返事があってから確かめるコマンドを実行して先へ進む
+- **【ユーザーに依頼】** と書いた手順は、パスワード、サインイン、システムの権限の許可など、本人にしかできない操作が要る。Claude はユーザーに内容を伝え、終わったと返事があってから確かめるコマンドを実行して先へ進む
+- 印の無い手順でも、印の付いた手順の中の本人にしかできない部分以外でも、Claude は自分で行う。画面の操作が要るアプリも、デバッグ用のポートなどで操作できるなら Claude が行う
 - 印の無い手順は Claude が実行する
 - 「ターミナル」は macOS の Terminal.app を指す。パスワードを聞くコマンドは Claude Code の中では入力できないので、ユーザーがターミナルで実行する
 - Claude のシェルは環境変数を次のコマンドに引き継がないことがある。`brew` や `chezmoi` が見つからないときは、先頭で `eval "$(/opt/homebrew/bin/brew shellenv)"` を実行する
@@ -29,6 +30,7 @@ scutil --get ComputerName
 
 - 前提は Apple Silicon（`arm64`）と macOS 26 以上（Pages と Numbers の App Store 版が 26 以上を要求する）
 - マシン名が `CMPC0397` か `CMPC0113` なら会社用として会社のアプリと設定も入る。それ以外は私用になる
+- ふだん使うターミナルのアプリ（Orca、Ghostty、Herdr など）をユーザーに確かめる。手順 10 と 11 で、そのアプリの見た目まで確かめる
 - どちらとして入れるかをユーザーに確かめる。名前を変えるときは **【ユーザーに依頼】** ターミナルで `sudo scutil --set ComputerName <名前>` を実行する
 
 ## 2. Xcode Command Line Tools
@@ -136,9 +138,12 @@ grep -niE 'warning|error|failed|not found' ~/chezmoi-init.log
 
 ## 8. パスワードが要るアプリを入れる
 
+手順 7 の `chezmoi init --apply` が終わってから行う。chezmoi は動いている間ロックを持つので、終わる前に別の chezmoi を実行すると `timeout obtaining persistent state lock` で止まる。
+
 **【ユーザーに依頼】** 新しいターミナルを開いて次を実行し、聞かれたら管理者パスワードを入力する。
 
 ```bash
+eval "$(/opt/homebrew/bin/brew shellenv)"
 bash <(chezmoi execute-template < "$(chezmoi source-path)/run_onchange_before_install-packages-darwin.sh.tmpl")
 ```
 
@@ -158,7 +163,7 @@ nvim --headless "+Lazy! restore" +qa
 
 ## 9. 手動で入れるアプリ
 
-**【ユーザーに依頼】** Homebrew に無いので、配布元から入れる。
+Homebrew に無いので、配布元から入れる。**【ユーザーに依頼】** 配布元のページからダウンロードだけしてもらう。置くのは Claude が行う。`~/Downloads` の zip を新しい空のディレクトリに `ditto -x -k` で展開し、`spctl -a -vv` で `Notarized Developer ID` と出ることを確かめてから、`ditto` で `/Applications` に置く。
 
 | アプリ | 配布元 |
 |---|---|
@@ -177,6 +182,8 @@ Google Docs、Sheets、Slides のアプリは Google Drive に付属する。Goo
 - CleanShot X: ライセンスを入れる
 - Google Chrome、Google Drive、Claude、ChatGPT、Notion、Todoist、Spotify などにサインインする
 - Orca のターミナルの見た目: Orca は Ghostty の設定を読まないので、Ghostty の設定を取り込む。Claude が行う。Orca のターミナルの中で動く Claude Code は、Orca の画面を閉じても止まらない。`osascript -e 'quit app "Orca"'` で閉じ、`open -a /Applications/Orca.app --args --remote-debugging-port=9333` で開き直し、`agent-browser connect 9333` でつなぐ。設定（アカウントのメニューの「設定」）の「外観」で「Ghostty からインポート」を押す。フォント（PlemolJP Console NF、16）とダークテーマ（Catppuccin Frappe）が入ったかを確かめたら、Orca を閉じて、デバッグ用のポートを付けずに開き直す
+- CLI のログイン: **【ユーザーに依頼】** `gh auth login`（PR を作るのに要る。先に済ませてもらう）。使うなら `gcloud auth login`、`atuin login` も
+- zsh の見た目: 手順 7 より前に開いたターミナルは古い設定のままなので、新しいターミナルで確かめる
 - Raycast の設定: 会社用の Mac から書き出したファイルなので、取り込むかをユーザーが決める。取り込むときは `make -C "$(chezmoi source-path)/.." raycast-import` を実行し、画面で Import を押す
 - 最後に再起動する（Logi Options+ の反映に必要）
 
@@ -198,6 +205,7 @@ done
 chezmoi status                 # 表示が無いか、アプリが自分で書き換えたファイルだけ
 git config --get user.email    # 私用は gmail、会社用は会社のアドレス
 readlink ~/.config/nvim        # chezmoi のソースの nvim を指す
+gh auth status                 # Logged in と出る
 ghq list | wc -l
 ```
 
@@ -208,6 +216,8 @@ chezmoi managed | grep -E 'linear-voice|prefect|smart-tag|sprint-planning'
 grep -nE 'Voice|Commune|voice-agent-login' ~/.claude/CLAUDE.md
 ghq list | grep dayone-jp
 ```
+
+手順 1 で確かめたターミナルのアプリで新しいターミナルを開き、フォント、配色、プロンプトが古い Mac と同じかをユーザーに見てもらう。
 
 確かめた結果と、残った未導入のものをユーザーに報告する。
 
